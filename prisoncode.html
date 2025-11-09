@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tab Code - Vankien viesti</title>
+    <style>
+	body {
+    font-family: 'Arial', sans-serif;
+    background-color: #222;
+    color: #eee;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    box-sizing: border-box;
+    overflow-y: auto;
+}
+
+.app-container {
+    background-color: #333;
+    border: 2px solid #555;
+    border-radius: 10px;
+    padding: 30px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
+    text-align: center;
+    max-width: 1200px;
+    width: 100%;
+}
+
+.app-title {
+    color: #f0c040;
+    margin-bottom: 30px;
+    font-size: 2.5em;
+    text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+.prison-cells {
+    display: flex;
+    gap: 30px;
+    justify-content: center;
+    margin-bottom: 30px;
+}
+
+.cell {
+    background-color: #444;
+    border: 1px solid #666;
+    border-radius: 8px;
+    padding: 20px;
+    width: 45%;
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.4);
+    position: relative;
+    opacity: 0.7;
+    transition: opacity 0.3s ease-in-out;
+    min-height: 450px; /* Annetaan soluille vähimmäiskorkeus */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.cell.active {
+    opacity: 1;
+}
+
+.cell-header {
+    background-color: #555;
+    color: #f0c040;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+    font-weight: bold;
+    font-size: 1.2em;
+    position: relative;
+    width: 100%; /* Varmistetaan, että otsikko vie koko leveyden */
+    box-sizing: border-box; /* Sisällytetään padding leveyteen */
+}
+
+/* Valoefekti otsikossa, kuten aiemmin */
+.cell-header::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80px;
+    height: 80px;
+    background: radial-gradient(circle, rgba(255, 255, 200, 0.4) 0%, rgba(255, 255, 200, 0) 70%);
+    border-radius: 50%;
+    z-index: 1;
+    pointer-events: none;
+}
+.cell.receiver-cell .cell-header::after {
+    background: radial-gradient(circle, rgba(200, 255, 255, 0.4) 0%, rgba(200, 255, 255, 0) 70%);
+}
+
+.cell-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%; /* Vie koko solun leveyden */
+    flex-grow: 1; /* Antaa sen kasvaa ja täyttää tilaa */
+}
+
+/* Yhteinen kontti vankianimaatioille ja niiden päällekkäisille elementeille */
+.prisoner-animation-area {
+    position: relative;
+    width: 100%;
+    max-width: 300px;
+    height: 250px;
+    /* Tähän laitetaan taustakuva, jos halutaan vain seinätausta */
+    background: url('https://via.placeholder.com/300x250/555555/FFFFFF?text=Sellin+sein%C3%A4') no-repeat center center / cover;
+    border-radius: 5px;
+    overflow: hidden;
+    /* Tärkeää: Aseta tämä jotta animaatiot ja overlay-elementit toimivat oikein */
+    display: flex; /* Käytetään flexboxia vankien sijoitteluun */
+    justify-content: center;
+    align-items: center;
+}
+
+/* Kalterit prisoner-animation-area -elementissä */
+.prisoner-animation-area::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background:
+        linear-gradient(to right, transparent 45%, rgba(0,0,0,0.3) 48%, rgba(0,0,0,0.3) 52%, transparent 55%), /* Keskellä tummempi kalteri */
+        repeating-linear-gradient(to right, transparent, transparent 40px, rgba(0,0,0,0.5) 40px, rgba(0,0,0,0.5) 45px); /* Kalterit */
+    z-index: 2; /* Kalterit ovat vankien edessä */
+}
+
+/* Vankianimaatioiden yleiset tyylit */
+.prisoner-knocking-animation,
+.prisoner-listening-animation {
+    position: absolute; /* Sijoitetaan absoluuttisesti prisoner-animation-arean sisälle */
+    width: 80%; /* Säädä kokoa tarpeen mukaan */
+    height: 80%;
+    object-fit: contain; /* Sisältää kuvan konttiin ilman leikkausta */
+    display: block;
+    z-index: 1; /* Vankianimaatiot kaltereiden takana, mutta taulukon ja paperin takana */
+    opacity: 0.8;
+}
+
+/* Asema koputtajalle */
+.prisoner-knocking-animation {
+    left: 10%; /* Sijoita vasemmalle */
+    top: 10%;
+    transform: translate(0, 0); /* Poista mahdolliset aiemmat transformit */
+}
+
+/* Asema kuuntelijalle */
+.prisoner-listening-animation {
+    right: 10%; /* Sijoita oikealle */
+    top: 10%;
+    transform: translate(0, 0);
+}
+
+
+/* Kooditaulukko ja viestipaperi päällekkäin */
+.code-table-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 70%;
+    max-width: 250px;
+    height: auto;
+    background-color: rgba(60, 60, 60, 0.9);
+    padding: 10px;
+    border-radius: 5px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    z-index: 3; /* Päällimmäisenä animaation ja kaltereiden edessä */
+}
+
+.prison-code-table {
+    display: grid;
+    grid-template-columns: 0.5fr repeat(5, 1fr);
+    gap: 1px; /* Pienempi rako */
+    background-color: #666;
+    border: 1px solid #aaa;
+    width: 100%; /* Varmista, että ruudukko täyttää overlay-kontin */
+}
+
+.table-header, .table-row-header, .cell-char {
+    background-color: #555;
+    color: #eee;
+    padding: 5px 2px; /* Pienempi padding */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 0.75em; /* Hieman pienempi fontti */
+    border: 1px solid #777;
+    white-space: nowrap; /* Estä tekstin rivinvaihto */
+}
+.table-header { background-color: #777; font-weight: bold; }
+.table-row-header { background-color: #777; font-weight: bold; }
+
+.cell-char.active-knock {
+    background-color: #f0c040;
+    color: #333;
+    animation: knockFlash 0.3s forwards;
+}
+
+@keyframes knockFlash {
+    0% { transform: scale(1); box-shadow: 0 0 5px #f0c040; }
+    50% { transform: scale(1.1); box-shadow: 0 0 15px #f0c040; }
+    100% { transform: scale(1); box-shadow: 0 0 5px #f0c040; }
+}
+
+.message-paper-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80%;
+    max-width: 280px;
+    height: 180px;
+    background-color: #fcfcfc;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    padding: 15px;
+    box-sizing: border-box;
+    z-index: 3; /* Päällimmäisenä animaation ja kaltereiden edessä */
+    background-image: url('https://via.placeholder.com/280x180/F5DEB3/808080?text=Vanha+paperi');
+    background-size: cover;
+    background-position: center;
+}
+
+#receivedMessageDisplay {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: transparent;
+    font-family: 'Courier New', monospace;
+    font-size: 1.1em;
+    color: #333;
+    resize: none;
+    box-sizing: border-box;
+}
+
+.input-area {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.input-area label {
+    display: block;
+    margin-bottom: 8px;
+    color: #ccc;
+}
+
+#messageInput {
+    width: calc(100% - 20px);
+    padding: 10px;
+    border: 1px solid #666;
+    border-radius: 4px;
+    background-color: #222;
+    color: #eee;
+    font-size: 1em;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.btn {
+    padding: 12px 25px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    font-weight: bold;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+    text-transform: uppercase;
+}
+
+.btn.primary {
+    background-color: #f0c040;
+    color: #333;
+}
+
+.btn.primary:hover {
+    background-color: #e0b030;
+    transform: translateY(-2px);
+}
+
+.btn.secondary {
+    background-color: #777;
+    color: #eee;
+}
+
+.btn.secondary:hover {
+    background-color: #666;
+    transform: translateY(-2px);
+}
+
+.btn.toggle-turn-btn {
+    margin-top: 30px;
+    background-color: #007bff;
+    color: white;
+    font-size: 1.1em;
+    padding: 15px 30px;
+    border-radius: 30px;
+}
+
+.btn.toggle-turn-btn:hover {
+    background-color: #0056b3;
+    transform: scale(1.05);
+}
+
+/* Uudet tyylit vastaanottajan puolen visualisointiin */
+.cell-header.active-listen {
+    background-color: #f0c040;
+    color: #333;
+    animation: pulseListen 0.3s forwards;
+}
+
+.cell-header.active-pause {
+    background-color: #6a1a1a;
+    color: #eee;
+    animation: pulseListenPause 0.8s forwards;
+}
+
+@keyframes pulseListen {
+    0% { transform: scale(1); box-shadow: 0 0 5px #f0c040; }
+    50% { transform: scale(1.05); box-shadow: 0 0 10px #f0c040; }
+    100% { transform: scale(1); box-shadow: 0 0 5px #f0c040; }
+}
+
+@keyframes pulseListenPause {
+    0% { transform: scale(1); box-shadow: 0 0 5px rgba(255, 0, 0, 0.5); }
+    50% { transform: scale(1.02); box-shadow: 0 0 10px rgba(255, 0, 0, 0.8); }
+    100% { transform: scale(1); box-shadow: 0 0 5px rgba(255, 0, 0, 0.5); }
+}
+
+/* Responsiveness */
+@media (max-width: 900px) {
+    .prison-cells {
+        flex-direction: column;
+        align-items: center;
+    }
+    .cell {
+        width: 90%;
+    }
+    .app-title {
+        font-size: 2em;
+    }
+    .prisoner-knocking-animation,
+    .prisoner-listening-animation {
+        width: 60%; /* Pienempi koko mobiilissa */
+        height: 60%;
+    }
+}
+
+@media (max-width: 500px) {
+    .app-container {
+        padding: 15px;
+    }
+    .app-title {
+        font-size: 1.8em;
+    }
+    .btn {
+        padding: 10px 15px;
+        font-size: 0.9em;
+    }
+    .table-header, .table-row-header, .cell-char {
+        font-size: 0.6em; /* Pienempi fontti taulukossa */
+    }
+}
+</style>
+</head>
+<body>
+    <div class="app-container">
+        <h1 class="app-title">TAB CODE - VANKIEN VIESTI</h1>
+
+        <div class="prison-cells">
+            <!-- Koputtajan selli -->
+            <div class="cell sender-cell active">
+                <div class="cell-header">Koputtaja</div>
+				
+                <div class="cell-content">
+                    <div class="prisoner-animation-area">
+                        <!-- Koputtava vanki -->
+                        <img src="koputtaja.png" alt="Vanki koputtamassa" class="prisoner-knocking-animation" id="senderPrisonerAnimation">
+                        <div class="code-table-overlay">
+                            <!-- Prisoner Code Table -->
+                            <div class="prison-code-table">
+                                <div class="table-header">TAPS</div>
+                                <div class="table-header">1</div>
+                                <div class="table-header">2</div>
+                                <div class="table-header">3</div>
+                                <div class="table-header">4</div>
+                                <div class="table-header">5</div>
+
+                                <div class="table-row-header">1</div><div class="cell-char" data-row="1" data-col="1">A</div><div class="cell-char" data-row="1" data-col="2">B</div><div class="cell-char" data-row="1" data-col="3">C</div><div class="cell-char" data-row="1" data-col="4">D</div><div class="cell-char" data-row="1" data-col="5">E</div>
+                                <div class="table-row-header">2</div><div class="cell-char" data-row="2" data-col="1">F</div><div class="cell-char" data-row="2" data-col="2">G</div><div class="cell-char" data-row="2" data-col="3">H</div><div class="cell-char" data-row="2" data-col="4">I</div><div class="cell-char" data-row="2" data-col="5">J</div>
+                                <div class="table-row-header">3</div><div class="cell-char" data-row="3" data-col="1">L</div><div class="cell-char" data-row="3" data-col="2">M</div><div class="cell-char" data-row="3" data-col="3">N</div><div class="cell-char" data-row="3" data-col="4">O</div><div class="cell-char" data-row="3" data-col="5">P</div>
+                                <div class="table-row-header">4</div><div class="cell-char" data-row="4" data-col="1">Q</div><div class="cell-char" data-row="4" data-col="2">R</div><div class="cell-char" data-row="4" data-col="3">S</div><div class="cell-char" data-row="4" data-col="4">T</div><div class="cell-char" data-row="4" data-col="5">U</div>
+                                <div class="table-row-header">5</div><div class="cell-char" data-row="5" data-col="1">V</div><div class="cell-char" data-row="5" data-col="2">W</div><div class="cell-char" data-row="5" data-col="3">X</div><div class="cell-char" data-row="5" data-col="4">Y</div><div class="cell-char" data-row="5" data-col="5">Z</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="input-area">
+                        <label for="messageInput">Kirjoita viesti tähän:</label>
+						<img src="koputtaja.png" width = 100px, height=100px>
+                        <input type="text" id="messageInput" placeholder="Esim. HEI MAAILMA">
+                    </div>
+                    <div class="controls">
+                        <button id="knockMessageBtn" class="btn primary">Koputa viesti!</button>
+                        <button id="clearInputBtn" class="btn secondary">Clear</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vastaanottajan selli -->
+            <div class="cell receiver-cell">
+                <div class="cell-header">Sanoma</div>
+                <div class="cell-content">
+                    <div class="prisoner-animation-area">
+                        <!-- Kuunteleva vanki -->
+                        <img src="kuuntelija.png" alt="Vanki kuuntelemassa" class="prisoner-listening-animation" id="receiverPrisonerAnimation">
+                        <div class="message-paper-overlay">
+                            <textarea id="receivedMessageDisplay" readonly placeholder="Viesti ilmestyy tähän..."></textarea>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <button id="listenKnockBtn" class="btn primary">Kuuntele koputus</button>
+                        <button id="clearReceivedBtn" class="btn secondary">Clear Received</button>
+                    </div>
+					<img src="kuuntelija.png" width = 100px, height=100px>
+                </div>
+            </div>
+        </div>
+
+        <button id="toggleTurnBtn" class="btn toggle-turn-btn">Vaihda vuoroa &rarr;</button>
+    </div>
+
+    <script>
+	document.addEventListener('DOMContentLoaded', () => {
+    const prisonCode = {
+        'A': [1, 1], 'B': [1, 2], 'C': [1, 3], 'D': [1, 4], 'E': [1, 5],
+        'F': [2, 1], 'G': [2, 2], 'H': [2, 3], 'I': [2, 4], 'J': [2, 5],
+        'L': [3, 1], 'M': [3, 2], 'N': [3, 3], 'O': [3, 4], 'P': [3, 5],
+        'Q': [4, 1], 'R': [4, 2], 'S': [4, 3], 'T': [4, 4], 'U': [4, 5],
+        'V': [5, 1], 'W': [5, 2], 'X': [5, 3], 'Y': [5, 4], 'Z': [5, 5]
+    };
+
+    const reversePrisonCode = {};
+    for (const key in prisonCode) {
+        const [row, col] = prisonCode[key];
+        reversePrisonCode[`${row}${col}`] = key;
+    }
+
+    // DOM-elementit
+    const senderCell = document.querySelector('.sender-cell');
+    const receiverCell = document.querySelector('.receiver-cell');
+    const messageInput = document.getElementById('messageInput');
+    const knockMessageBtn = document.getElementById('knockMessageBtn');
+    const clearInputBtn = document.getElementById('clearInputBtn');
+    const listenKnockBtn = document.getElementById('listenKnockBtn');
+    const clearReceivedBtn = document.getElementById('clearReceivedBtn');
+    const receivedMessageDisplay = document.getElementById('receivedMessageDisplay');
+    const toggleTurnBtn = document.getElementById('toggleTurnBtn');
+    
+    // Uudet elementit animoiduille vangeille
+    const senderPrisonerAnimation = document.getElementById('senderPrisonerAnimation');
+    const receiverPrisonerAnimation = document.getElementById('receiverPrisonerAnimation');
+
+    // Ääniefektit (tarvitsevat tiedostot knock.mp3 ja long_pause.mp3)
+    const knockSounds = [new Audio('knock.mp3'), new Audio('knock.mp3')];
+    const longPauseSounds = [new Audio('long_pause.mp3'), new Audio('long_pause.mp3')];
+    let currentKnockSoundIndex = 0;
+    let currentLongPauseSoundIndex = 0;
+
+    function getKnockSound() {
+        const sound = knockSounds[currentKnockSoundIndex];
+        currentKnockSoundIndex = (currentKnockSoundIndex + 1) % knockSounds.length;
+        sound.currentTime = 0;
+        sound.volume = 0.5;
+        return sound;
+    }
+
+    function getLongPauseSound() {
+        const sound = longPauseSounds[currentLongPauseSoundIndex];
+        currentLongPauseSoundIndex = (currentLongPauseSoundIndex + 1) % longPauseSounds.length;
+        sound.currentTime = 0;
+        sound.volume = 0.5;
+        return sound;
+    }
+
+
+    let currentKnockSequence = []; // Pitää kirjaa "lähetetyistä" koputuksista
+    let isKnocking = false; // Estää useamman koputuksen samanaikaisesti
+
+    // --- Toiminnallisuus Koputtajalle (Lähettäjälle) ---
+
+    async function playKnockSender(row, col) {
+        return new Promise(resolve => {
+            const charElement = document.querySelector(`.cell-char[data-row="${row}"][data-col="${col}"]`);
+            if (charElement) {
+                charElement.classList.add('active-knock');
+            }
+            getKnockSound().play(); // Toista ääni
+            setTimeout(() => {
+                if (charElement) {
+                    charElement.classList.remove('active-knock');
+                }
+                resolve();
+            }, 300); // Koputuksen visuaalinen ja äänen kesto
+        });
+    }
+
+    async function playLongPauseSender() {
+        return new Promise(resolve => {
+            getLongPauseSound().play(); // Toista ääni
+            setTimeout(resolve, 800); // Pidemmän tauon kesto
+        });
+    }
+
+    async function sendCharacter(char) {
+        const coords = prisonCode[char.toUpperCase()];
+        if (!coords) {
+            console.warn(`Merkkiä ${char} ei löydy vankikoodista.`);
+            return;
+        }
+        const [row, col] = coords;
+
+        // Koputa rivinumero
+        for (let i = 0; i < row; i++) {
+            await playKnockSender(row, col);
+            currentKnockSequence.push({ type: 'knock', row: row, col: col }); // Tallennetaan koputuksen tiedot
+            await new Promise(r => setTimeout(r, 200)); // Lyhyt tauko koputusten välillä
+        }
+        await playLongPauseSender(); // Pitkä tauko rivin ja sarakkeen välillä
+        currentKnockSequence.push({ type: 'pause', length: 'long' }); // Merkitään tauko
+
+        // Koputa sarakenumero
+        for (let i = 0; i < col; i++) {
+            await playKnockSender(row, col);
+            currentKnockSequence.push({ type: 'knock', row: row, col: col }); // Tallennetaan koputuksen tiedot
+            await new Promise(r => setTimeout(r, 200)); // Lyhyt tauko koputusten välillä
+        }
+        await playLongPauseSender(); // Pitkä tauko kirjaimen jälkeen
+        currentKnockSequence.push({ type: 'pause', length: 'long' }); // Merkitään tauko
+    }
+
+    knockMessageBtn.addEventListener('click', async () => {
+        if (isKnocking) return;
+        isKnocking = true;
+        knockMessageBtn.disabled = true;
+        listenKnockBtn.disabled = true;
+        clearInputBtn.disabled = true;
+        toggleTurnBtn.disabled = true;
+
+        senderPrisonerAnimation.style.display = 'block'; // Näytä koputusanimaatio
+
+        const message = messageInput.value.trim().toUpperCase();
+        currentKnockSequence = []; // Nollataan koputussekvenssi
+
+        for (const char of message) {
+            if (char === ' ') {
+                await playLongPauseSender(); // Pidempi tauko sanojen välissä
+                currentKnockSequence.push({ type: 'pause', length: 'word' }); // Erillinen tyyppi sanavälille
+                continue;
+            }
+            if (prisonCode[char]) {
+                await sendCharacter(char);
+            }
+        }
+
+        // Lisää lopetussignaali viestin loppuun
+        currentKnockSequence.push({ type: 'end_message' });
+        // Lisätään vielä pari pitkää taukoa "vahvistamaan" viestin päättymistä (valinnainen, mutta hyvä)
+        await playLongPauseSender();
+        currentKnockSequence.push({ type: 'pause', length: 'long' });
+        await playLongPauseSender();
+        currentKnockSequence.push({ type: 'pause', length: 'long' });
+
+
+        alert('Viesti koputettu! Nyt vastaanottaja voi kuunnella.');
+        isKnocking = false;
+        senderPrisonerAnimation.style.display = 'none'; // Piilota koputusanimaatio
+        knockMessageBtn.disabled = false;
+        listenKnockBtn.disabled = false;
+        clearInputBtn.disabled = false;
+        toggleTurnBtn.disabled = false;
+    });
+
+    clearInputBtn.addEventListener('click', () => {
+        messageInput.value = '';
+    });
+
+    // --- Toiminnallisuus Vastaanottajalle ---
+
+    let isListening = false;
+    let knockSequenceIndex = 0;
+    let currentTapCount = 0;
+    let currentTapSequence = []; // Koputukset yhtä kirjainta varten (esim. [rivi-koputukset, sarake-koputukset])
+
+
+    async function playKnockReceiver() {
+        const knockElement = receiverCell.querySelector('.cell-header'); // Vastaanottajan puolen visuaalinen palaute
+        knockElement.classList.add('active-listen'); // Lisää aktiivinen luokka
+        getKnockSound().play();
+        await new Promise(r => setTimeout(r, 300)); // Koputuksen ääni ja kesto
+        knockElement.classList.remove('active-listen');
+    }
+
+    async function playPauseReceiver(length) {
+        const knockElement = receiverCell.querySelector('.cell-header');
+        knockElement.classList.add('active-pause');
+        if (length === 'long' || length === 'word') {
+            getLongPauseSound().play();
+            await new Promise(r => setTimeout(r, 800)); // Pidempi tauko
+        } else {
+            await new Promise(r => setTimeout(r, 200)); // Lyhyt tauko
+        }
+        knockElement.classList.remove('active-pause');
+    }
+
+
+    async function processKnockSequenceForReceiver() {
+        if (!isListening || knockSequenceIndex >= currentKnockSequence.length) {
+            // Jos viesti loppui ilman 'end_message' signaalia (virhe tai odottamaton päättyminen)
+            isListening = false;
+            listenKnockBtn.disabled = false;
+            knockMessageBtn.disabled = false;
+            clearReceivedBtn.disabled = false;
+            toggleTurnBtn.disabled = false;
+            receiverPrisonerAnimation.style.display = 'none'; // Piilota kuunteluanimaatio
+            receivedMessageDisplay.value += '\n(Viesti päättyi odottamatta)';
+            console.log("Vastaanotto päättyi odottamatta.");
+            return;
+        }
+
+        const currentSignal = currentKnockSequence[knockSequenceIndex];
+        knockSequenceIndex++;
+
+        if (currentSignal.type === 'end_message') {
+            isListening = false;
+            listenKnockBtn.disabled = false;
+            knockMessageBtn.disabled = false;
+            clearReceivedBtn.disabled = false;
+            toggleTurnBtn.disabled = false;
+            receiverPrisonerAnimation.style.display = 'none'; // Piilota kuunteluanimaatio
+            alert('Viesti vastaanotettu kokonaisuudessaan!');
+            console.log("Viesti vastaanotettu: " + receivedMessageDisplay.value);
+            return; // Lopeta kuuntelu
+        }
+
+        if (currentSignal.type === 'knock') {
+            await playKnockReceiver(); // Toista ääni ja visuaalinen efekti
+            currentTapCount++;
+            await new Promise(r => setTimeout(r, 200)); // Lyhyt kuuntelutauko
+        } else if (currentSignal.type === 'pause') {
+            if (currentTapCount > 0) {
+                currentTapSequence.push(currentTapCount);
+                currentTapCount = 0;
+            } else {
+                currentTapSequence.push(0); // Merkkaa nolla jos peräkkäinen tauko ilman koputuksia
+            }
+            await playPauseReceiver(currentSignal.length);
+
+            // Dekoodauslogiikka
+            if (currentTapSequence.length === 2 && currentTapSequence[0] !== 0 && currentTapSequence[1] !== 0) {
+                // Kaksi numeroa (rivi, sarake) -> dekoodaa kirjain
+                const [row, col] = currentTapSequence;
+                const char = reversePrisonCode[`${row}${col}`];
+                if (char) {
+                    receivedMessageDisplay.value += char;
+                } else {
+                    receivedMessageDisplay.value += '[?]'; // Tuntematon koodi
+                }
+                currentTapSequence = []; // Nollaa kirjaimen jälkeen
+            } else if (currentTapSequence.length >= 1 && currentTapSequence.includes(0)) {
+                // Yksi tai useampi nolla voi olla sanaväli tai kirjaimen sisäinen tauko
+                const lastTap = currentTapSequence[currentTapSequence.length - 1];
+                if (lastTap === 0 && currentSignal.length === 'word') {
+                     receivedMessageDisplay.value += ' ';
+                     currentTapSequence = []; // Nollaa sanavälin jälkeen
+                } else if (currentTapSequence.every(val => val === 0) && currentTapSequence.length >= 2) {
+                     // Jos useampi peräkkäinen nolla, resetoidaan
+                     currentTapSequence = [];
+                }
+            }
+        }
+        // Kutsu itseään uudelleen seuraavaa signaalia varten
+        setTimeout(processKnockSequenceForReceiver, 100); // Lyhyt viive signaalien välillä
+    }
+
+
+    listenKnockBtn.addEventListener('click', () => {
+        if (currentKnockSequence.length === 0) {
+            alert('Ei lähetettyä viestiä kuunneltavaksi. Koputa ensin viestiä!');
+            return;
+        }
+        if (isListening) return;
+
+        isListening = true;
+        listenKnockBtn.disabled = true;
+        knockMessageBtn.disabled = true;
+        clearReceivedBtn.disabled = true;
+        toggleTurnBtn.disabled = true;
+
+        receiverPrisonerAnimation.style.display = 'block'; // Näytä kuunteluanimaatio
+
+        receivedMessageDisplay.value = ''; // Tyhjennä edellinen viesti
+        knockSequenceIndex = 0; // Aloita sekvenssin alusta
+        currentTapCount = 0;
+        currentTapSequence = [];
+        console.log("Aloitetaan kuuntelu...");
+        processKnockSequenceForReceiver();
+    });
+
+    clearReceivedBtn.addEventListener('click', () => {
+        receivedMessageDisplay.value = '';
+    });
+
+    // --- Vuoron vaihtaminen ---
+
+    toggleTurnBtn.addEventListener('click', () => {
+        if (isKnocking || isListening) {
+            alert("Et voi vaihtaa vuoroa, kun viestiä lähetetään tai vastaanotetaan.");
+            return;
+        }
+
+        senderCell.classList.toggle('active');
+        receiverCell.classList.toggle('active');
+
+        // Hallitaan animaatioiden näkyvyyttä vuoron mukaan
+        if (senderCell.classList.contains('active')) {
+            senderPrisonerAnimation.style.display = 'block';
+            receiverPrisonerAnimation.style.display = 'none';
+            toggleTurnBtn.innerHTML = 'Vaihda vuoroa &rarr;';
+        } else {
+            senderPrisonerAnimation.style.display = 'none';
+            receiverPrisonerAnimation.style.display = 'block';
+            toggleTurnBtn.innerHTML = '&larr; Vaihda vuoroa';
+        }
+    });
+
+    // Alustetaan animaatioiden näkyvyys oikein käynnistyksen yhteydessä
+    // Koputtajan solu on oletuksena aktiivinen
+    if (senderCell.classList.contains('active')) {
+        senderPrisonerAnimation.style.display = 'block';
+        receiverPrisonerAnimation.style.display = 'none';
+    } else { // Jos jostain syystä vastaanottaja olisi aktiivinen alussa
+        senderPrisonerAnimation.style.display = 'none';
+        receiverPrisonerAnimation.style.display = 'block';
+    }
+});
+	</script>
+</body>
+</html>
